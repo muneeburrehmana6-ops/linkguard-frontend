@@ -121,6 +121,8 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-s
     <div class="detail">
       <h3>Why we gave this score</h3><ul id="reasons"></ul>
       <h3>What you should do</h3><ul id="advice"></ul>
+      <h3>Checks performed</h3><ul id="checks"></ul>
+      <p class="note" id="notice" style="display:none;margin-bottom:12px"></p>
       <p class="note">A risk score is an assessment, not a guarantee. Mistakes in both directions are possible, so stay careful even with a low score.</p>
     </div>
   </div>
@@ -157,7 +159,8 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-s
 <footer><div class="wrap">HTTPS does not mean a site is safe. When in doubt, do not click. This demo runs on sample logic in your browser; the live version connects to the LinkGuard analysis service.</div></footer>
 
 <script>
-var C={Low:["var(--low)","var(--low-t)","Low risk"],Medium:["var(--med)","var(--med-t)","Medium risk"],High:["var(--high)","var(--high-t)","High risk"]};
+var API_BASE="http://127.0.0.1:8000";
+var C={Unknown:["var(--muted)","var(--line)","Unknown"],Low:["var(--low)","var(--low-t)","Low risk"],Medium:["var(--med)","var(--med-t)","Medium risk"],High:["var(--high)","var(--high-t)","High risk"]};
 var $=function(i){return document.getElementById(i)};
 var hist=[];
 try{hist=JSON.parse(localStorage.getItem("lg-scans")||"[]")}catch(e){}
@@ -185,32 +188,67 @@ function analyze(raw){
 }
 
 function show(url,r){
-  var c=C[r.level];
+  var c=C[r.level]||C.Unknown;
   $("res").className="result on";
   var arc=$("arc");arc.style.stroke=c[0];arc.style.transition="stroke-dashoffset .8s ease";
-  arc.setAttribute("stroke-dashoffset",326.7*(1-r.score/100));
-  $("score").textContent=r.score;$("score").style.color=c[0];
+  var has=typeof r.score==="number";
+  arc.setAttribute("stroke-dashoffset",has?326.7*(1-r.score/100):326.7);
+  $("score").textContent=has?Math.round(r.score):"?";$("score").style.color=c[0];
   $("badge").textContent=c[2];$("badge").style.background=c[1];$("badge").style.color=c[0];
   $("scanned").textContent=url;
-  $("reasons").innerHTML=r.reasons.map(function(x){return '<li><span class="dot" style="background:'+C[x[1]][0]+'"></span><span>'+esc(x[0])+'</span></li>'}).join("");
-  $("advice").innerHTML=r.advice.map(function(x){return '<li><span class="dot" style="background:var(--brand)"></span><span>'+esc(x)+'</span></li>'}).join("");
+  function li(t,col){return '<li><span class="dot" style="background:'+col+'"></span><span>'+esc(t)+'</span></li>'}
+  var rs=r.reasons.map(function(x){return li(Array.isArray(x)?x[0]:x,Array.isArray(x)?C[x[1]][0]:c[0])});
+  $("reasons").innerHTML=(r.verdict?'<li style="font-weight:700">'+esc(r.verdict)+'</li>':"")+rs.join("");
+  $("advice").innerHTML=r.advice.map(function(x){return li(x,"var(--brand)")}).join("");
+  $("checks").innerHTML=(r.checks||[]).map(function(x){return li(x,"var(--muted)")}).join("")||li("No detailed checks returned.","var(--muted)");
+  var n=$("notice");
+  if(r.notice){n.textContent=r.notice;n.style.display="block"}else n.style.display="none";
+}
+
+function fromApi(d){
+  var lvl=String(d.risk_level||"unknown").toLowerCase();lvl=lvl.charAt(0).toUpperCase()+lvl.slice(1);
+  if(!C[lvl])lvl="Unknown";
+  var reasons=(d.reasons||[]).slice(),ml=d.ml_result||{};
+  var checks=[];
+  if(ml.status==="checked"&&ml.label){checks.push("ML model: "+ml.label+(typeof ml.probability==="number"?" (malicious probability "+Math.round(ml.probability*100)+"%)":""))}
+  else checks.push("ML model: could not run");
+  (d.threat_intelligence||[]).forEach(function(t){
+    checks.push(t.source+": "+(t.status==="not_configured"?"not configured":t.status==="error"?"could not be checked":t.malicious===true?"flagged as malicious":"no threat found"))});
+  return{score:d.risk_score,level:lvl,verdict:d.verdict,reasons:reasons,advice:d.advice||[],checks:checks,
+    notice:d.evidence_complete===false?"Not all checks were available, so this result is incomplete. Treat it with caution.":""};
+}
+
+function callApi(v){
+  var sent=/^https?:\/\//i.test(v)?v:"https://"+v;
+  return fetch(API_BASE+"/api/v1/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:sent})})
+  .then(function(res){
+    if(res.ok)return res.json().then(fromApi);
+    return res.json().catch(function(){return{}}).then(function(b){
+      var msg=typeof b.detail==="string"?b.detail:(Array.isArray(b.detail)&&b.detail[0]&&b.detail[0].msg)||"The scan service rejected this link.";
+      var e=new Error(msg);e.rejected=true;throw e});
+  });
 }
 
 function scan(){
   var v=$("url").value.trim();$("err").textContent="";
   if(!v){$("err").textContent="Paste a link to check.";return}
   $("go").disabled=true;$("go").textContent="Scanning\u2026";
-  setTimeout(function(){
-    var r=analyze(v);$("go").disabled=false;$("go").textContent="Scan link";
-    if(!r){$("res").className="result";$("err").textContent="That does not look like a valid link. Example: https://example.com/page";return}
+  callApi(v).catch(function(e){
+    if(e.rejected)throw e;
+    var m=analyze(v);if(!m)throw new Error("That does not look like a valid link. Example: https://example.com/page");
+    m.verdict="Demo result";m.checks=["Backend not reachable, so sample rules were used instead."];
+    m.notice="The scan service could not be reached (it may be offline or blocked by CORS). This is a demo result from sample rules, not from the real detection engine.";
+    m.reasons=m.reasons;return m;
+  }).then(function(r){
     show(v,r);
-    hist.unshift({url:v,score:r.score,level:r.level,time:new Date().toLocaleString()});hist=hist.slice(0,50);save();render();
-  },600);
+    hist.unshift({url:v,score:typeof r.score==="number"?Math.round(r.score):0,level:r.level,time:new Date().toLocaleString()});hist=hist.slice(0,50);save();render();
+  }).catch(function(e){$("res").className="result";$("err").textContent=e.message})
+  .then(function(){$("go").disabled=false;$("go").textContent="Scan link"});
 }
 
 function render(){
-  var n={Low:0,Medium:0,High:0};hist.forEach(function(h){n[h.level]++});var t=hist.length;
-  $("summary").innerHTML=t?'<b>'+t+' scan'+(t>1?'s':'')+'</b><div class="mix">'+["Low","Medium","High"].map(function(k){return '<span style="width:'+(n[k]/t*100)+'%;background:'+C[k][0]+'"></span>'}).join("")+'</div><div class="legend">'+["Low","Medium","High"].map(function(k){return '<span>'+k+': <b>'+n[k]+'</b></span>'}).join("")+'</div>':'<span style="color:var(--muted)">No scans yet. Scan a link above and it will appear here.</span>';
+  var n={Low:0,Medium:0,High:0,Unknown:0};hist.forEach(function(h){n[h.level]++});var t=hist.length;
+  $("summary").innerHTML=t?'<b>'+t+' scan'+(t>1?'s':'')+'</b><div class="mix">'+["Low","Medium","High","Unknown"].map(function(k){return '<span style="width:'+(n[k]/t*100)+'%;background:'+C[k][0]+'"></span>'}).join("")+'</div><div class="legend">'+["Low","Medium","High","Unknown"].map(function(k){return '<span>'+k+': <b>'+n[k]+'</b></span>'}).join("")+'</div>':'<span style="color:var(--muted)">No scans yet. Scan a link above and it will appear here.</span>';
   $("tbl").innerHTML=t?'<table><thead><tr><th>Link</th><th>Score</th><th>Result</th><th>Time</th></tr></thead><tbody>'+hist.map(function(h){var c=C[h.level];return '<tr><td class="u">'+esc(h.url)+'</td><td>'+h.score+'</td><td><span class="pill" style="background:'+c[1]+';color:'+c[0]+'">'+c[2]+'</span></td><td style="color:var(--muted);white-space:nowrap">'+esc(h.time)+'</td></tr>'}).join("")+'</tbody></table>':"";
   $("tbl").style.display=t?"block":"none";
 }
@@ -219,7 +257,7 @@ $("go").onclick=scan;
 $("url").onkeydown=function(e){if(e.key==="Enter")scan()};
 document.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){$("url").value=b.dataset.u;scan()}});
 $("clear").onclick=function(){hist=[];save();render()};
-$("rform").onsubmit=function(e){e.preventDefault();$("rok").textContent="Report sent. Thank you for helping keep others safe.";$("ru").value="";$("rn").value=""};
+$("rform").onsubmit=function(e){e.preventDefault();$("rok").textContent="Report noted in this demo. It is not sent to the server yet.";$("ru").value="";$("rn").value=""};
 render();
 </script>
 </body>
