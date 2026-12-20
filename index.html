@@ -150,8 +150,8 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-s
   <h2>Report a suspicious link</h2><p class="sub">Reports are reviewed and help protect other users.</p>
   <form id="rform">
     <div><label for="ru">Link</label><input id="ru" placeholder="https://" required></div>
-    <div><label for="rn">Where did you receive it? (optional)</label><textarea id="rn" rows="3" placeholder="WhatsApp message, email, SMS"></textarea></div>
-    <div style="display:flex;gap:14px;align-items:center"><button class="btn" type="submit">Send report</button><p class="ok" id="rok" role="status"></p></div>
+    <div><label for="rn">Where did you receive it? (optional)</label><textarea id="rn" rows="3" maxlength="500" placeholder="WhatsApp message, email, SMS"></textarea></div>
+    <div style="display:flex;gap:14px;align-items:center"><button class="btn" id="rbtn" type="submit">Send report</button><p class="ok" id="rok" role="status"></p></div>
   </form>
 </div></section>
 </main>
@@ -257,7 +257,27 @@ $("go").onclick=scan;
 $("url").onkeydown=function(e){if(e.key==="Enter")scan()};
 document.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){$("url").value=b.dataset.u;scan()}});
 $("clear").onclick=function(){hist=[];save();render()};
-$("rform").onsubmit=function(e){e.preventDefault();$("rok").textContent="Report noted in this demo. It is not sent to the server yet.";$("ru").value="";$("rn").value=""};
+$("rform").onsubmit=function(e){
+  e.preventDefault();
+  var u=$("ru").value.trim(),note=$("rn").value.trim(),ok=$("rok"),btn=$("rbtn");
+  function say(t,col){ok.textContent=t;ok.style.color=col}
+  if(!u){say("Enter the link you want to report.","var(--high)");return}
+  var body={url:/^https?:\/\//i.test(u)?u:"https://"+u};
+  if(note)body.note=note;
+  btn.disabled=true;say("Sending\u2026","var(--muted)");
+  fetch(API_BASE+"/api/v1/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+  .then(function(res){
+    if(res.ok)return res.json().then(function(d){
+      say("Report received. Thank you for helping keep others safe."+(d.report_id?" Reference: "+String(d.report_id).slice(0,8):""),"var(--low)");
+      $("ru").value="";$("rn").value="";
+    });
+    return res.json().catch(function(){return{}}).then(function(b){
+      say(typeof b.detail==="string"?b.detail:(Array.isArray(b.detail)&&b.detail[0]&&b.detail[0].msg)||"The report could not be accepted.","var(--high)");
+    });
+  })
+  .catch(function(){say("Could not reach the report service, so your report was not sent.","var(--high)")})
+  .then(function(){btn.disabled=false});
+};
 render();
 </script>
 </body>
