@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LinkGuard: Malicious URL Checker</title>
+<meta name="claude:search" content="LinkGuard is a web app where you paste a suspicious link and get a risk score from 0 to 100, the reasons behind it and safety advice. It also has a scan history with a chart and a form to report links. Looks like a clean cybersecurity tool, similar to a URL scanner or phishing checker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F1F5F6;--surface:#fff;--ink:#10232B;--muted:#52646C;--line:#DCE4E7;--brand:#0B5D5E;--brand-ink:#fff;--brand-soft:#DCEEEE;
+--low:#1B7A4B;--low-t:#E2F3E9;--med:#9A5B00;--med-t:#FFF0D2;--high:#B3261E;--high-t:#FCE6E3;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1A1F;--surface:#14262D;--ink:#E8F0F2;--muted:#9BB0B8;--line:#26393F;--brand:#3CB5B0;--brand-ink:#04201F;--brand-soft:#173A3C;
+--low:#5CCB8B;--low-t:#17372A;--med:#F0B04A;--med-t:#3A2D12;--high:#FF8A80;--high-t:#3E1D1B}}
+:root[data-theme="dark"]{--bg:#0D1A1F;--surface:#14262D;--ink:#E8F0F2;--muted:#9BB0B8;--line:#26393F;--brand:#3CB5B0;--brand-ink:#04201F;--brand-soft:#173A3C;
+--low:#5CCB8B;--low-t:#17372A;--med:#F0B04A;--med-t:#3A2D12;--high:#FF8A80;--high-t:#3E1D1B}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--ink);text-decoration:none}
+.logo svg{width:30px;height:30px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{padding:8px 14px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px}
+nav a:hover{background:var(--brand-soft);color:var(--brand)}
+.hero{padding:56px 0 40px}
+.hero h1{font-size:clamp(32px,5vw,50px);line-height:1.1;margin:0 0 14px;letter-spacing:-.02em;font-weight:800;max-width:15em}
+.hero p.lead{color:var(--muted);font-size:18px;max-width:34em;margin:0 0 28px}
+.scan{display:flex;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 6px 24px rgba(11,93,94,.10)}
+.scan:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.scan input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:12px 14px;outline:none}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--brand);color:var(--brand-ink);border:0;border-radius:10px;padding:12px 26px;font-weight:700}
+.btn:hover{filter:brightness(1.08)}.btn:disabled{opacity:.6;cursor:wait}
+.btn:focus-visible,.chip:focus-visible,nav a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.try{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--muted)}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--ink);font-size:13px}
+.chip:hover{border-color:var(--brand)}
+.err{color:var(--high);margin:12px 0 0;font-size:14px;min-height:1px}
+.result{display:none;margin-top:28px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.result.on{display:grid;grid-template-columns:300px 1fr}
+.gauge-side{padding:28px;text-align:center;border-right:1px solid var(--line)}
+.gauge{width:170px;height:170px;position:relative;margin:0 auto}
+.gauge svg{transform:rotate(-90deg)}
+.gauge .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gauge .num b{font-size:46px;line-height:1;font-weight:800}
+.gauge .num span{font-size:13px;color:var(--muted)}
+.badge{display:inline-block;margin-top:16px;padding:6px 16px;border-radius:999px;font-weight:700;font-size:14px}
+.scanned{margin:14px 0 0;font-size:12px;color:var(--muted);word-break:break-all}
+.detail{padding:28px}
+.detail h3{margin:0 0 10px;font-size:16px}
+.detail ul{list-style:none;margin:0 0 22px;padding:0}
+.detail li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.detail li:last-child{border:0}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:8px}
+.note{font-size:13px;color:var(--muted);background:var(--bg);border-radius:10px;padding:12px 14px;margin:0}
+section.block{padding:48px 0;border-top:1px solid var(--line)}
+section.block>.wrap>h2{font-size:28px;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 26px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.step{padding:24px;border-right:1px solid var(--line)}.step:last-child{border:0}
+.step i{font-style:normal;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brand);color:var(--brand-ink);font-weight:800;font-size:14px;margin-bottom:12px}
+.step h3{margin:0 0 6px;font-size:17px}.step p{margin:0;color:var(--muted);font-size:15px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.mix{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--line);margin:10px 0 8px}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.legend b{color:var(--ink)}
+.tablebox{overflow-x:auto;margin-top:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;background:var(--bg)}tr:last-child td{border:0}
+td.u{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:14px}
+form{display:grid;gap:16px;max-width:560px}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+form input,form textarea{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+form input:focus,form textarea:focus{outline:2px solid var(--brand);border-color:var(--brand)}
+.ok{color:var(--low);font-weight:600;font-size:14px;margin:0}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:13px}
+@media (max-width:760px){.result.on{grid-template-columns:1fr}.gauge-side{border-right:0;border-bottom:1px solid var(--line)}
+.steps{grid-template-columns:1fr}.step{border-right:0;border-bottom:1px solid var(--line)}.scan{flex-direction:column}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="logo" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 8 5 13 12 15 7-2 12-7 12-15V7z" fill="var(--brand)"/><path d="m10.5 16 4 4 7-8" fill="none" stroke="var(--brand-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>LinkGuard</a>
+  <nav aria-label="Main"><a href="#top">Scanner</a><a href="#how">How it works</a><a href="#history">History</a><a href="#report">Report a link</a></nav>
+</div></header>
+
+<main id="top">
+<div class="wrap hero">
+  <h1>Check a link before you click it</h1>
+  <p class="lead">Paste a link from a message, email or social post. LinkGuard looks for signs of phishing and malware and explains what it finds. It never opens the link for you.</p>
+  <div class="scan">
+    <label for="url" style="position:absolute;left:-9999px">Link to check</label>
+    <input id="url" type="text" placeholder="https://example.com/login" autocomplete="off">
+    <button class="btn" id="go">Scan link</button>
+  </div>
+  <div class="try">Try an example:
+    <button class="chip" data-u="https://www.wikipedia.org">wikipedia.org</button>
+    <button class="chip" data-u="http://secure-login-paypal.verify-account.xyz/update">fake login page</button>
+    <button class="chip" data-u="http://192.168.4.12/bank/login.php">IP address link</button>
+  </div>
+  <p class="err" id="err" role="alert"></p>
+
+  <div class="result" id="res" aria-live="polite">
+    <div class="gauge-side">
+      <div class="gauge">
+        <svg width="170" height="170" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="10"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="var(--low)" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+        <div class="num"><b id="score">0</b><span>out of 100</span></div>
+      </div>
+      <span class="badge" id="badge"></span>
+      <p class="scanned" id="scanned"></p>
+    </div>
+    <div class="detail">
+      <h3>Why we gave this score</h3><ul id="reasons"></ul>
+      <h3>What you should do</h3><ul id="advice"></ul>
+      <p class="note">A risk score is an assessment, not a guarantee. Mistakes in both directions are possible, so stay careful even with a low score.</p>
+    </div>
+  </div>
+</div>
+
+<section class="block" id="how"><div class="wrap">
+  <h2>How it works</h2><p class="sub">Three steps from a suspicious link to a clear answer.</p>
+  <div class="steps">
+    <div class="step"><i>1</i><h3>Paste the link</h3><p>Copy it from any chat, email or website. You do not need to open it.</p></div>
+    <div class="step"><i>2</i><h3>We analyse it</h3><p>We check the link\u2019s structure, wording and domain, and compare it with known threats.</p></div>
+    <div class="step"><i>3</i><h3>Get a clear result</h3><p>You see a risk level, the evidence behind it and what to do next.</p></div>
+  </div>
+</div></section>
+
+<section class="block" id="history"><div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+    <div><h2>Scan history</h2><p class="sub">Your recent scans are saved in this browser only.</p></div>
+    <button class="linkbtn" id="clear">Clear history</button>
+  </div>
+  <div class="card" id="summary"></div>
+  <div class="tablebox" id="tbl"></div>
+</div></section>
+
+<section class="block" id="report"><div class="wrap">
+  <h2>Report a suspicious link</h2><p class="sub">Reports are reviewed and help protect other users.</p>
+  <form id="rform">
+    <div><label for="ru">Link</label><input id="ru" placeholder="https://" required></div>
+    <div><label for="rn">Where did you receive it? (optional)</label><textarea id="rn" rows="3" placeholder="WhatsApp message, email, SMS"></textarea></div>
+    <div style="display:flex;gap:14px;align-items:center"><button class="btn" type="submit">Send report</button><p class="ok" id="rok" role="status"></p></div>
+  </form>
+</div></section>
+</main>
+
+<footer><div class="wrap">HTTPS does not mean a site is safe. When in doubt, do not click. This demo runs on sample logic in your browser; the live version connects to the LinkGuard analysis service.</div></footer>
+
+<script>
+var C={Low:["var(--low)","var(--low-t)","Low risk"],Medium:["var(--med)","var(--med-t)","Medium risk"],High:["var(--high)","var(--high-t)","High risk"]};
+var $=function(i){return document.getElementById(i)};
+var hist=[];
+try{hist=JSON.parse(localStorage.getItem("lg-scans")||"[]")}catch(e){}
+function save(){try{localStorage.setItem("lg-scans",JSON.stringify(hist))}catch(e){}}
+function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
+
+function analyze(raw){
+  var u;try{u=new URL(/^https?:\/\//i.test(raw)?raw:"http://"+raw);if(u.hostname.indexOf(".")<1)return null}catch(e){return null}
+  var h=u.hostname,r=[],s=5;
+  function add(p,t,sev){s+=p;r.push([t,sev])}
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(h))add(30,"Uses an IP address instead of a domain name.","High");
+  if(raw.length>75)add(12,"The link is unusually long.","Medium");
+  if((h.match(/\./g)||[]).length>=3)add(15,"Has many subdomains, which can hide the real site.","Medium");
+  if(raw.indexOf("@")>-1)add(20,"Contains an @ symbol that can disguise the destination.","High");
+  if(h.indexOf("-")>-1)add(8,"The domain contains hyphens, common in fake brand domains.","Medium");
+  if(/login|verify|secure|account|update|bank|paypal|password/i.test(raw))add(18,"Contains words often used on fake login pages.","High");
+  if(/\.(zip|xyz|top|tk|click|gq|ml)$/i.test(h))add(14,"The domain ending is often seen on scam sites.","Medium");
+  if(u.protocol==="http:")add(10,"Does not use HTTPS. Note that HTTPS alone does not prove a site is safe.","Medium");
+  s=Math.min(s,98);var l=s>=60?"High":s>=30?"Medium":"Low";
+  if(!r.length)r.push(["No suspicious patterns were found in the link itself.","Low"]);
+  var a=l==="High"?["Do not open this link.","Never enter passwords or one-time codes.","Report it using the form below."]:
+        l==="Medium"?["Be careful and check who sent it.","Type the official website address yourself instead."]:
+        ["No strong warning signs found.","Stay alert if the page asks for personal details."];
+  return{score:s,level:l,reasons:r,advice:a};
+}
+
+function show(url,r){
+  var c=C[r.level];
+  $("res").className="result on";
+  var arc=$("arc");arc.style.stroke=c[0];arc.style.transition="stroke-dashoffset .8s ease";
+  arc.setAttribute("stroke-dashoffset",326.7*(1-r.score/100));
+  $("score").textContent=r.score;$("score").style.color=c[0];
+  $("badge").textContent=c[2];$("badge").style.background=c[1];$("badge").style.color=c[0];
+  $("scanned").textContent=url;
+  $("reasons").innerHTML=r.reasons.map(function(x){return '<li><span class="dot" style="background:'+C[x[1]][0]+'"></span><span>'+esc(x[0])+'</span></li>'}).join("");
+  $("advice").innerHTML=r.advice.map(function(x){return '<li><span class="dot" style="background:var(--brand)"></span><span>'+esc(x)+'</span></li>'}).join("");
+}
+
+function scan(){
+  var v=$("url").value.trim();$("err").textContent="";
+  if(!v){$("err").textContent="Paste a link to check.";return}
+  $("go").disabled=true;$("go").textContent="Scanning\u2026";
+  setTimeout(function(){
+    var r=analyze(v);$("go").disabled=false;$("go").textContent="Scan link";
+    if(!r){$("res").className="result";$("err").textContent="That does not look like a valid link. Example: https://example.com/page";return}
+    show(v,r);
+    hist.unshift({url:v,score:r.score,level:r.level,time:new Date().toLocaleString()});hist=hist.slice(0,50);save();render();
+  },600);
+}
+
+function render(){
+  var n={Low:0,Medium:0,High:0};hist.forEach(function(h){n[h.level]++});var t=hist.length;
+  $("summary").innerHTML=t?'<b>'+t+' scan'+(t>1?'s':'')+'</b><div class="mix">'+["Low","Medium","High"].map(function(k){return '<span style="width:'+(n[k]/t*100)+'%;background:'+C[k][0]+'"></span>'}).join("")+'</div><div class="legend">'+["Low","Medium","High"].map(function(k){return '<span>'+k+': <b>'+n[k]+'</b></span>'}).join("")+'</div>':'<span style="color:var(--muted)">No scans yet. Scan a link above and it will appear here.</span>';
+  $("tbl").innerHTML=t?'<table><thead><tr><th>Link</th><th>Score</th><th>Result</th><th>Time</th></tr></thead><tbody>'+hist.map(function(h){var c=C[h.level];return '<tr><td class="u">'+esc(h.url)+'</td><td>'+h.score+'</td><td><span class="pill" style="background:'+c[1]+';color:'+c[0]+'">'+c[2]+'</span></td><td style="color:var(--muted);white-space:nowrap">'+esc(h.time)+'</td></tr>'}).join("")+'</tbody></table>':"";
+  $("tbl").style.display=t?"block":"none";
+}
+
+$("go").onclick=scan;
+$("url").onkeydown=function(e){if(e.key==="Enter")scan()};
+document.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){$("url").value=b.dataset.u;scan()}});
+$("clear").onclick=function(){hist=[];save();render()};
+$("rform").onsubmit=function(e){e.preventDefault();$("rok").textContent="Report sent. Thank you for helping keep others safe.";$("ru").value="";$("rn").value=""};
+render();
+</script>
+</body>
+</html>
