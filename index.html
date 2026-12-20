@@ -20,13 +20,13 @@ html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
 header{background:var(--surface);border-bottom:1px solid var(--line)}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:14px;padding-bottom:14px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--ink);text-decoration:none}
 .logo svg{width:30px;height:30px}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{padding:8px 14px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px}
 nav a:hover{background:var(--brand-soft);color:var(--brand)}
-.hero{padding:56px 0 40px}
+.hero{padding-top:56px;padding-bottom:40px}
 .hero h1{font-size:clamp(32px,5vw,50px);line-height:1.1;margin:0 0 14px;letter-spacing:-.02em;font-weight:800;max-width:15em}
 .hero p.lead{color:var(--muted);font-size:18px;max-width:34em;margin:0 0 28px}
 .scan{display:flex;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 6px 24px rgba(11,93,94,.10)}
@@ -132,7 +132,7 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-s
   <h2>How it works</h2><p class="sub">Three steps from a suspicious link to a clear answer.</p>
   <div class="steps">
     <div class="step"><i>1</i><h3>Paste the link</h3><p>Copy it from any chat, email or website. You do not need to open it.</p></div>
-    <div class="step"><i>2</i><h3>We analyse it</h3><p>We check the link\u2019s structure, wording and domain, and compare it with known threats.</p></div>
+    <div class="step"><i>2</i><h3>We analyse it</h3><p>We check the link’s structure, wording and domain, and compare it with known threats.</p></div>
     <div class="step"><i>3</i><h3>Get a clear result</h3><p>You see a risk level, the evidence behind it and what to do next.</p></div>
   </div>
 </div></section>
@@ -156,7 +156,7 @@ footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-s
 </div></section>
 </main>
 
-<footer><div class="wrap">HTTPS does not mean a site is safe. When in doubt, do not click. This demo runs on sample logic in your browser; the live version connects to the LinkGuard analysis service.</div></footer>
+<footer><div class="wrap">HTTPS does not mean a site is safe. When in doubt, do not click. Results come from the LinkGuard analysis service. If it is offline, the page shows a clearly marked demo result instead.</div></footer>
 
 <script>
 var API_BASE="http://127.0.0.1:8000";
